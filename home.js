@@ -7,7 +7,17 @@ const ADMIN_EMAIL = 'jgonzalezgutierrez1@bcedu.mx';
 const INTERESTS_KEY = 'lumera_user_interests';
 const lang = () => getLanguage();
 const $ = (id) => document.getElementById(id);
-const profile = JSON.parse(localStorage.getItem('lumera_active_profile') || 'null');
+
+function safeReadJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const profile = safeReadJson('lumera_active_profile', null);
 
 let mediaItems = [];
 let loadedCategories = [];
@@ -29,36 +39,95 @@ if ($('languageSelect')) $('languageSelect').value = lang();
 applyTranslations();
 
 if ($('accountLabel')) $('accountLabel').textContent = profile?.name || t('signIn');
-if (profile?.avatar && $('accountLink')) $('accountLink').querySelector('.account-avatar').innerHTML = `<img src="${String(profile.avatar).replace(/[&<>"']/g,'')}" alt="">`;
+if (profile?.avatar && $('accountLink')) {
+  const avatarContainer = $('accountLink').querySelector('.account-avatar');
+  const avatarUrl = String(profile.avatar).trim();
+  if (avatarContainer && avatarUrl && !/^\s*javascript:/i.test(avatarUrl)) {
+    const img = document.createElement('img');
+    img.src = avatarUrl;
+    img.alt = '';
+    avatarContainer.replaceChildren(img);
+  }
+}
 
 onAuthStateChanged(auth, (user) => {
   if ($('adminOpen')) $('adminOpen').hidden = user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase();
   if (user && !profile && $('accountLabel')) $('accountLabel').textContent = user.displayName || user.email || t('signIn');
 });
 
-function escapeAttr(value = '') { return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function localized(item, key) { const selected = lang(); return item.i18n?.[selected]?.[key] || item.i18n?.es?.[key] || item[key] || ''; }
-function posterOf(item) { return item.images?.poster || item.poster || ''; }
-function synopsisOf(item) { return localized(item, 'synopsis'); }
-function shortSynopsisOf(item) { return localized(item, 'shortSynopsis') || synopsisOf(item); }
-function titleOf(item) { return localized(item, 'title') || item.title || t('discoverLumera'); }
-function inKids(item) { return Number(item.ageRating ?? item.age ?? 99) <= 10; }
-function prettyType(item) { return item.type === 'series' ? t('series') : t('movie'); }
+function escapeAttr(value = '') {
+  return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function localized(item, key) {
+  const selected = lang();
+  return item.i18n?.[selected]?.[key] || item.i18n?.es?.[key] || item[key] || '';
+}
+
+function posterOf(item) {
+  return item.images?.poster || item.poster || '';
+}
+
+function synopsisOf(item) {
+  return localized(item, 'synopsis');
+}
+
+function shortSynopsisOf(item) {
+  const selected = lang();
+  return item.i18n?.[selected]?.shortSynopsis
+      || item.i18n?.[selected]?.shortDescription
+      || item.i18n?.es?.shortSynopsis
+      || item.i18n?.es?.shortDescription
+      || item.shortSynopsis
+      || item.shortDescription
+      || localized(item, 'synopsis')
+      || '';
+}
+
+function titleOf(item) {
+  return localized(item, 'title') || item.title || t('discoverLumera');
+}
+
+function inKids(item) {
+  return Number(item.ageRating ?? item.age ?? 99) <= 10;
+}
+
+function prettyType(item) {
+  return item.type === 'series' ? t('series') : t('movie');
+}
+
 function itemCategories(item) {
   return (Array.isArray(item.categories) ? item.categories : item.category ? [item.category] : []).filter(Boolean);
 }
 
+function mergeHeroI18n(base = {}, override = {}) {
+  const result = { ...base };
+  Object.keys(override || {}).forEach((loc) => {
+    const baseLoc = base?.[loc] && typeof base[loc] === 'object' ? base[loc] : {};
+    const overLoc = override[loc] && typeof override[loc] === 'object' ? override[loc] : {};
+    const mergedLoc = { ...baseLoc };
+    Object.entries(overLoc).forEach(([k, v]) => {
+      if (v !== '' && v != null) mergedLoc[k] = v;
+    });
+    result[loc] = mergedLoc;
+  });
+  return result;
+}
+
 /* ALGORITMO PRIVADO DE INTERESES EN LOCALSTORAGE */
 function getUserInterests() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(INTERESTS_KEY) || '{}');
-    return {
-      categories: parsed.categories && typeof parsed.categories === 'object' ? parsed.categories : {},
-      terms: parsed.terms && typeof parsed.terms === 'object' ? parsed.terms : {}
-    };
-  } catch {
-    return { categories: {}, terms: {} };
+  const parsed = safeReadJson(INTERESTS_KEY, {});
+  const categories = parsed?.categories && typeof parsed.categories === 'object' ? parsed.categories : {};
+  const terms = parsed?.terms && typeof parsed.terms === 'object' ? { ...parsed.terms } : {};
+
+  if (Array.isArray(parsed?.searches)) {
+    parsed.searches.forEach((s) => {
+      const clean = String(s || '').trim().toLowerCase();
+      if (clean.length >= 2 && !terms[clean]) terms[clean] = 1;
+    });
   }
+
+  return { categories, terms };
 }
 
 export function recordUserInterest(categories = [], searchTerm = '') {
@@ -145,12 +214,12 @@ function makeCard(item, compact = false) {
   card.addEventListener('click', () => {
     recordUserInterest(itemCategories(item));
   });
-  
+
   const poster = posterOf(item);
   const title = titleOf(item);
   const ratingText = item.avgRating || '5.0';
-  const kidsBadgeHtml = isKidsContent 
-    ? `<img src="https://i.imgur.com/e0MQHrD.png" class="kids-corner-badge" alt="Kids Badge">` 
+  const kidsBadgeHtml = isKidsContent
+    ? '<img src="https://i.imgur.com/e0MQHrD.png" class="kids-corner-badge" alt="Kids Badge">'
     : '';
 
   card.innerHTML = `
@@ -196,9 +265,8 @@ function renderCatalog() {
       dynamicContainer.replaceChildren();
 
       const categoriesMap = new Map();
-      items.forEach(item => {
-        const cats = itemCategories(item);
-        cats.forEach(cat => {
+      items.forEach((item) => {
+        itemCategories(item).forEach((cat) => {
           if (!categoriesMap.has(cat)) categoriesMap.set(cat, []);
           categoriesMap.get(cat).push(item);
         });
@@ -208,32 +276,24 @@ function renderCatalog() {
         if (!catItems.length) return;
 
         const currentLang = lang();
-        
-        // 1. Buscar coincidencia en la colección categories
-        const matchedCat = loadedCategories.find(c => {
+        const matchedCat = loadedCategories.find((c) => {
           if (c.id === catKey) return true;
           if (c.name && c.name.toLowerCase() === catKey.toLowerCase()) return true;
           if (!c.i18n) return false;
-          return Object.values(c.i18n).some(loc => {
+          return Object.values(c.i18n).some((loc) => {
             const val = typeof loc === 'string' ? loc : loc?.name;
             return val?.toLowerCase() === catKey.toLowerCase();
           });
         });
 
-        // 2. Extraer el nombre según la estructura guardada en Firestore
         let displayCatName = catKey;
         if (matchedCat && matchedCat.i18n) {
-          const langEntry = matchedCat.i18n[currentLang];
-          const esEntry = matchedCat.i18n.es;
-          const enEntry = matchedCat.i18n.en;
-
           const getVal = (entry) => (typeof entry === 'object' ? entry?.name : entry);
-
-          displayCatName = getVal(langEntry) || 
-                           getVal(esEntry) || 
-                           getVal(enEntry) || 
-                           matchedCat.name || 
-                           catKey;
+          displayCatName = getVal(matchedCat.i18n[currentLang])
+                        || getVal(matchedCat.i18n.es)
+                        || getVal(matchedCat.i18n.en)
+                        || matchedCat.name
+                        || catKey;
         }
 
         const section = document.createElement('section');
@@ -241,15 +301,14 @@ function renderCatalog() {
         section.innerHTML = `
           <div class="section-heading">
             <div>
-              <p class="section-kicker">${t('category') || 'CATEGORÍA'}</p>
+              <p class="section-kicker">${escapeAttr(t('category') || 'CATEGORÍA')}</p>
               <h2>${escapeAttr(displayCatName)}</h2>
             </div>
             <span class="section-count">${catItems.length}</span>
           </div>
           <div class="media-row"></div>
         `;
-        const row = section.querySelector('.media-row');
-        renderRow(row, catItems, true);
+        renderRow(section.querySelector('.media-row'), catItems, true);
         dynamicContainer.appendChild(section);
       });
     }
@@ -267,15 +326,11 @@ function renderCatalog() {
 }
 
 function renderContinueAndNew() {
-  let history = [];
-  try { 
-    history = JSON.parse(localStorage.getItem('lumera_continue_watching') || localStorage.getItem('lumera_watch_history') || '[]'); 
-  } catch {
-    history = [];
-  }
-  
+  const history = safeReadJson('lumera_continue_watching', safeReadJson('lumera_watch_history', []));
+  const safeHistory = Array.isArray(history) ? history : [];
+
   const historyMap = new Map();
-  history.forEach(entry => {
+  safeHistory.forEach((entry) => {
     if (typeof entry === 'string') {
       historyMap.set(entry, { id: entry });
     } else if (entry && entry.id) {
@@ -284,8 +339,8 @@ function renderContinueAndNew() {
   });
 
   const continuing = mediaItems
-    .filter(item => historyMap.has(item.id) && (!profile?.isKids || inKids(item)))
-    .map(item => {
+    .filter((item) => historyMap.has(item.id) && (!profile?.isKids || inKids(item)))
+    .map((item) => {
       const saved = historyMap.get(item.id);
       const savedTime = Math.max(0, Math.floor(Number(saved?.time || 0)));
       const timeParam = savedTime > 0 ? `&t=${savedTime}` : '';
@@ -298,12 +353,15 @@ function renderContinueAndNew() {
       }
       return { ...item, targetUrl: target };
     });
-  
+
   if ($('continueSection')) $('continueSection').hidden = !continuing.length;
   if ($('continueCount')) $('continueCount').textContent = continuing.length ? String(continuing.length) : '';
   if (continuing.length) renderRow('continueRow', continuing, true);
 
-  const newest = [...mediaItems].filter((item) => !profile?.isKids || inKids(item)).sort((a, b) => Number(b.createdAt?.seconds || b.year || 0) - Number(a.createdAt?.seconds || a.year || 0)).slice(0, 12);
+  const newest = [...mediaItems]
+    .filter((item) => !profile?.isKids || inKids(item))
+    .sort((a, b) => Number(b.createdAt?.seconds || b.year || 0) - Number(a.createdAt?.seconds || a.year || 0))
+    .slice(0, 12);
   if ($('newSection')) $('newSection').hidden = !newest.length;
   if (newest.length) renderRow('newRow', newest, true);
 }
@@ -311,26 +369,39 @@ function renderContinueAndNew() {
 function showHero(item, index = 0) {
   if (!item) return;
   heroIndex = index;
-  const banner = item.heroUrl || item.url || item.images?.banner || item.banner || posterOf(item);
-  if ($('heroImage')) $('heroImage').style.backgroundImage = banner ? `url("${String(banner).replace(/["\\]/g, '')}")` : 'none';
-  
-  if ($('heroTitle')) $('heroTitle').textContent = titleOf(item) || t('discoverLumera');
-  if ($('heroDescription')) $('heroDescription').textContent = shortSynopsisOf(item) || t('discoverSub');
-  if ($('heroMeta')) $('heroMeta').textContent = [item.year, item.ageRating != null ? `${item.ageRating}+` : '', item.type ? prettyType(item) : ''].filter(Boolean).join(' · ');
-  
+
+  const isMobile = window.innerWidth < 680;
+  const currentLang = lang();
+
+  const banner = isMobile
+    ? (item.urlPortrait || item.urlLandscape || item.heroUrl || item.url || item.images?.banner || item.banner || posterOf(item))
+    : (item.urlLandscape || item.heroUrl || item.url || item.images?.banner || item.banner || posterOf(item));
+
+  if ($('heroImage')) {
+    $('heroImage').style.backgroundImage = banner ? `url("${String(banner).replace(/["\\\r\n]/g, '')}")` : 'none';
+  }
+
+  const heroTitleText = item.i18n?.[currentLang]?.title || item.i18n?.es?.title || titleOf(item) || t('discoverLumera');
+  const heroDescText = item.i18n?.[currentLang]?.description || item.i18n?.es?.description || shortSynopsisOf(item) || t('discoverSub');
+
+  if ($('heroTitle')) $('heroTitle').textContent = heroTitleText;
+  if ($('heroDescription')) $('heroDescription').textContent = heroDescText;
+  if ($('heroMeta')) {
+    $('heroMeta').textContent = [item.year, item.ageRating != null ? `${item.ageRating}+` : '', item.type ? prettyType(item) : ''].filter(Boolean).join(' · ');
+  }
+
   if ($('heroPlayBtn')) {
     $('heroPlayBtn').onclick = () => {
       recordUserInterest(itemCategories(item));
-      if (item.contentId) {
-        location.href = `details.html?id=${encodeURIComponent(item.contentId)}`;
-      } else if (item.customLink) {
+      const contentTarget = item.contentId || (item.isContentFallback ? item.id : '');
+      if (contentTarget) {
+        location.href = `details.html?id=${encodeURIComponent(contentTarget)}`;
+      } else if (item.customLink && !/^\s*javascript:/i.test(item.customLink)) {
         location.href = item.customLink;
-      } else if (item.id) {
-        location.href = `details.html?id=${encodeURIComponent(item.id)}`;
       }
     };
   }
-  
+
   if ($('heroPagination')) {
     $('heroPagination').replaceChildren();
     const count = Math.min(heroItems.length || 1, 5);
@@ -348,14 +419,15 @@ function populateFilters() {
   const currentLang = lang();
   const categories = [...new Set(mediaItems.flatMap((item) => itemCategories(item)))].sort((a, b) => String(a).localeCompare(String(b)));
   const years = [...new Set(mediaItems.map((item) => item.year).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
-  
+
   if ($('categoryFilter')) {
+    while ($('categoryFilter').options.length > 1) $('categoryFilter').remove(1);
     categories.forEach((value) => {
-      const matchedCat = loadedCategories.find(c => {
+      const matchedCat = loadedCategories.find((c) => {
         if (c.id === value) return true;
         if (c.name && c.name.toLowerCase() === value.toLowerCase()) return true;
         if (!c.i18n) return false;
-        return Object.values(c.i18n).some(loc => {
+        return Object.values(c.i18n).some((loc) => {
           const val = typeof loc === 'string' ? loc : loc?.name;
           return val?.toLowerCase() === value.toLowerCase();
         });
@@ -366,13 +438,17 @@ function populateFilters() {
       $('categoryFilter').add(new Option(labelName, value));
     });
   }
-  if ($('yearFilter')) years.forEach((value) => $('yearFilter').add(new Option(value, value)));
+
+  if ($('yearFilter')) {
+    while ($('yearFilter').options.length > 1) $('yearFilter').remove(1);
+    years.forEach((value) => $('yearFilter').add(new Option(value, value)));
+  }
 }
 
 function updateSearch() {
-  const q = $('searchQuery')?.value.trim().toLocaleLowerCase() || ''; 
-  const category = $('categoryFilter')?.value || ''; 
-  const year = $('yearFilter')?.value || ''; 
+  const q = $('searchQuery')?.value.trim().toLocaleLowerCase() || '';
+  const category = $('categoryFilter')?.value || '';
+  const year = $('yearFilter')?.value || '';
   const maxAge = Number($('ageFilter')?.value || 999);
 
   clearTimeout(searchRecordTimer);
@@ -381,15 +457,22 @@ function updateSearch() {
       recordUserInterest(category ? [category] : [], q);
     }, 600);
   }
-  
-  const matches = mediaItems.filter(item => (!profile?.isKids || inKids(item)) && (!q || String(titleOf(item)).toLocaleLowerCase().includes(q)) && (!category || itemCategories(item).includes(category)) && (!year || String(item.year) === year) && Number(item.ageRating ?? 0) <= maxAge);
-  if ($('searchResultCount')) $('searchResultCount').textContent = String(matches.length); 
-  
-  const results = $('searchResults'); 
+
+  const matches = mediaItems.filter((item) =>
+    (!profile?.isKids || inKids(item)) &&
+    (!q || String(titleOf(item)).toLocaleLowerCase().includes(q)) &&
+    (!category || itemCategories(item).includes(category)) &&
+    (!year || String(item.year) === year) &&
+    Number(item.ageRating ?? 0) <= maxAge
+  );
+
+  if ($('searchResultCount')) $('searchResultCount').textContent = String(matches.length);
+
+  const results = $('searchResults');
   if (!results) return;
   results.replaceChildren();
-  matches.slice(0,30).forEach(item => results.appendChild(makeCard(item, true)));
-  if (!matches.length) results.innerHTML = `<p class="search-empty">${t('noSearchResults')}</p>`;
+  matches.slice(0, 30).forEach((item) => results.appendChild(makeCard(item, true)));
+  if (!matches.length) results.innerHTML = `<p class="search-empty">${escapeAttr(t('noSearchResults'))}</p>`;
 }
 
 async function loadCatalog() {
@@ -402,7 +485,6 @@ async function loadCatalog() {
       getDocs(collection(db, 'reviews')).catch(() => ({ docs: [] }))
     ]);
 
-    // Calcular promedio matemático exacto (Suma / Total) por mediaId
     const ratingsAccumulator = new Map();
     reviewsSnap.docs.forEach((docSnap) => {
       const r = docSnap.data();
@@ -414,7 +496,7 @@ async function loadCatalog() {
       current.count += 1;
       ratingsAccumulator.set(mId, current);
     });
-    
+
     mediaItems = contentSnap.docs.map((entry) => {
       const stats = ratingsAccumulator.get(entry.id);
       const avgRating = stats && stats.count > 0 ? (stats.sum / stats.count).toFixed(1) : '5.0';
@@ -427,37 +509,56 @@ async function loadCatalog() {
     });
 
     loadedCategories = categoriesSnap.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
-    
+
     heroItems = heroSnap.docs.map((entry) => {
       const data = entry.data();
-      const matchedContent = data.contentId ? mediaItems.find(m => m.id === data.contentId) : null;
+      const matchedContent = data.contentId ? mediaItems.find((m) => m.id === data.contentId) : null;
       return {
         ...(matchedContent || {}),
         ...data,
         id: entry.id,
-        heroUrl: data.url || ''
+        contentId: data.contentId || '',
+        isContentFallback: false,
+        heroUrl: data.url || '',
+        i18n: mergeHeroI18n(matchedContent?.i18n, data.i18n),
+        _matchedContent: matchedContent
       };
-    }).filter((item) => item.heroUrl || item.url || item.banner);
+    }).filter((item) => {
+      if (profile?.isKids && item._matchedContent && !inKids(item._matchedContent)) return false;
+      return Boolean(item.urlPortrait || item.urlLandscape || item.heroUrl || item.url || item.images?.banner || item.banner || posterOf(item));
+    });
 
     populateFilters();
 
     const visible = mediaItems.filter((item) => !profile?.isKids || inKids(item));
-    if (!heroItems.length) heroItems = visible.filter((item) => item.images?.banner || posterOf(item));
-    
+    if (!heroItems.length) {
+      heroItems = visible
+        .filter((item) => item.images?.banner || posterOf(item))
+        .map((item) => ({ ...item, isContentFallback: true }));
+    }
+
     showHero(heroItems[Math.floor(Math.random() * heroItems.length)] || visible[0]);
     renderCatalog();
     updateSearch();
-    
+
     if (!mediaItems.length && $('catalogStatus')) {
       $('catalogStatus').textContent = t('catalogConnectedEmpty');
       $('catalogStatus').hidden = false;
     }
     if (heroItems.length > 1) {
       clearInterval(heroTimer);
-      heroTimer = setInterval(() => showHero(heroItems[(heroIndex + 1) % heroItems.length], (heroIndex + 1) % heroItems.length), 10000);
+      heroTimer = setInterval(() => {
+        if (!heroItems.length) return;
+        const nextIdx = (heroIndex + 1) % heroItems.length;
+        showHero(heroItems[nextIdx], nextIdx);
+      }, 10000);
     }
   } catch (error) {
     console.error('Lumera catalog load failed:', error);
+    if ($('catalogStatus')) {
+      $('catalogStatus').textContent = 'No se pudo cargar el catálogo.';
+      $('catalogStatus').hidden = false;
+    }
   }
 }
 
@@ -490,27 +591,31 @@ if ($('settingsOpen')) $('settingsOpen').onclick = openSettings;
 if ($('mobileSettingsOpen')) $('mobileSettingsOpen').onclick = openSettings;
 if ($('adminOpen')) $('adminOpen').onclick = () => location.href = 'admin.html';
 
-['searchQuery','categoryFilter','yearFilter','ageFilter'].forEach(id => {
-  if ($(id)) $(id).addEventListener('input', updateSearch);
+if ($('searchQuery')) $('searchQuery').addEventListener('input', updateSearch);
+['categoryFilter', 'yearFilter', 'ageFilter'].forEach((id) => {
+  if ($(id)) {
+    $(id).addEventListener('input', updateSearch);
+    $(id).addEventListener('change', updateSearch);
+  }
 });
 
 if ($('languageSelect')) {
-  $('languageSelect').addEventListener('change', event => {
+  $('languageSelect').addEventListener('change', (event) => {
     setLanguage(event.target.value);
     location.reload();
   });
 }
 
 if ($('accentPicker')) {
-  $('accentPicker').addEventListener('input', event => {
+  $('accentPicker').addEventListener('input', (event) => {
     localStorage.setItem('lumera_accent_color', event.target.value);
     setTheme(event.target.value);
   });
 }
 
-[searchDialog, settingsDialog].forEach(dialog => {
+[searchDialog, settingsDialog].forEach((dialog) => {
   if (!dialog) return;
-  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   dialog.addEventListener('close', () => {
     document.body.classList.remove('modal-open');
   });
