@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lumera - Panel Ajustes</title>
+  <link rel="icon" type="image/png" href="https://i.imgur.com/cCqp6Qt.png">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .admin-layout { padding: 30px; max-width: 1000px; margin: 80px auto; }
+    .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; margin-top: 15px; }
+    .item-card { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid #333; background: #111; padding: 8px; }
+    .item-card img { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; }
+    .card-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: space-between; }
+    .delete-btn { background: rgba(255,0,0,0.8); color: #fff; border: none; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 11px; font-weight: bold; }
+    .edit-btn { background: var(--accent-color, #d4af37); color: #000; border: none; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 11px; font-weight: bold; }
+    .modal-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.8); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay[hidden] { display: none !important; }
+    .modal-card { width: min(580px, 100%); background: #121216; border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 24px; max-height: 90vh; overflow-y: auto; color: #fff; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-group label { font-size: 12px; color: #bbb; font-weight: bold; }
+    .form-input { width: 100%; padding: 10px 12px; background: #1a1a22; border: 1px solid #333; border-radius: 8px; color: #fff; font-size: 13px; }
+    .lang-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="top-header">
+    <div class="left-zone">
+      <img src="https://i.imgur.com/0QS9bH3.png" class="logo" alt="Lumera">
+      <span style="font-weight:bold; color:var(--accent-color);">Ajustes Globales</span>
+    </div>
+    <div class="right-zone">
+      <a href="admincontenido.html" class="hero-btn" style="padding:8px 16px; font-size:14px;">Ir a CMS Contenido 🎬</a>
+      <a href="auth.html" class="icon-btn" title="Volver"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></a>
+    </div>
+  </header>
+
+  <div class="admin-layout">
+    <!-- Pestaña 1: Hero Carousel con imágenes Horizontal/Vertical y Multidioma -->
+    <div class="glass-panel" style="padding:20px; margin-bottom:25px;">
+      <h3>Gestor de Imágenes Hero (Multidioma + Horizontal / Vertical)</h3>
+      <div style="display:flex; flex-direction:column; gap:12px; margin-top:14px;">
+        
+        <div class="form-group">
+          <label>Título del Hero (4 Idiomas):</label>
+          <div class="lang-row">
+            <input type="text" id="heroTitleEs" class="form-input" placeholder="🇪🇸 Título Español">
+            <input type="text" id="heroTitleEn" class="form-input" placeholder="🇺🇸 Title English">
+            <input type="text" id="heroTitlePt" class="form-input" placeholder="🇵🇹 Título Português">
+            <input type="text" id="heroTitleFr" class="form-input" placeholder="🇫🇷 Titre Français">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Descripción del Hero (4 Idiomas):</label>
+          <div class="lang-row">
+            <input type="text" id="heroDescEs" class="form-input" placeholder="🇪🇸 Descripción Español">
+            <input type="text" id="heroDescEn" class="form-input" placeholder="🇺🇸 Description English">
+            <input type="text" id="heroDescPt" class="form-input" placeholder="🇵🇹 Descrição Português">
+            <input type="text" id="heroDescFr" class="form-input" placeholder="🇫🇷 Description Français">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Imágenes del Hero:</label>
+          <input type="url" id="heroUrlLandscape" class="form-input" placeholder="URL Imagen Horizontal (Escritorio / Laptop / TV)">
+          <input type="url" id="heroUrlPortrait" class="form-input" placeholder="URL Imagen Vertical (Celulares / Tablets)" style="margin-top:6px;">
+        </div>
+
+        <div class="form-group">
+          <label>Vínculo de Destino:</label>
+          <div style="display:flex; gap:10px;">
+            <select id="heroTargetType" class="form-input" style="width:200px;">
+              <option value="content">Vincular a Título del Catálogo</option>
+              <option value="custom">Link Personalizado / Externo</option>
+            </select>
+            <select id="heroContentSelect" class="form-input" style="flex:1;"></select>
+            <input type="text" id="heroCustomLink" class="form-input" placeholder="Ej: details.html?id=... o https://..." style="flex:1; display:none;">
+          </div>
+        </div>
+
+        <button class="hero-btn" id="addHeroBtn" style="padding:12px; margin-top:6px;">+ Añadir Diapositiva Hero</button>
+      </div>
+
+      <h4 style="margin-top:20px; color:var(--text-muted);">Diapositivas Activas en Hero:</h4>
+      <div id="heroList" class="items-grid"></div>
+    </div>
+
+    <!-- Pestaña 2: Categorías de Avatares + Avatares -->
+    <div class="glass-panel" style="padding:20px; margin-bottom:25px;">
+      <h3>Categorías de Avatares</h3>
+      <p style="font-size:12px; color:#aaa;">Crea categorías traducidas para organizar los avatares de perfil.</p>
+
+      <div class="form-group" style="margin-top:10px;">
+        <div class="lang-row">
+          <input type="text" id="avatarCatEs" class="form-input" placeholder="🇪🇸 Categoría (Español)">
+          <input type="text" id="avatarCatEn" class="form-input" placeholder="🇺🇸 Category (English)">
+          <input type="text" id="avatarCatPt" class="form-input" placeholder="🇵🇹 Categoria (Português)">
+          <input type="text" id="avatarCatFr" class="form-input" placeholder="🇫🇷 Catégorie (Français)">
+        </div>
+        <button class="hero-btn" id="saveAvatarCatBtn" style="padding:8px 16px; margin-top:8px; font-size:12px; width:fit-content;">+ Guardar Categoría de Avatar</button>
+      </div>
+
+      <h4 style="margin-top:15px; font-size:13px; color:var(--text-muted);">Categorías de Avatares Creadas:</h4>
+      <div id="avatarCatList" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;"></div>
+
+      <hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); margin:20px 0;">
+
+      <h3>Gestor de Avatares de Perfil</h3>
+      <div style="display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;">
+        <input type="url" id="avatarUrl" class="form-input" placeholder="URL Imagen Avatar (Imgur, Web)" style="flex:1; min-width:200px;">
+        <select id="avatarCatSelect" class="form-input" style="width:200px;"><option value="">Sin Categoría</option></select>
+        <button class="hero-btn" id="addAvatarBtn" style="padding:10px 18px;">Añadir Avatar</button>
+      </div>
+
+      <h4 style="margin-top:15px; color:var(--text-muted);">Avatares Disponibles:</h4>
+      <div id="avatarList" class="items-grid"></div>
+    </div>
+
+    <!-- Pestaña 3: Sparks -->
+    <div class="glass-panel" style="padding:20px;">
+      <h3>Gestor de Sparks (Feed Vertical)</h3>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+        <input type="text" id="sparkTitle" class="form-input" placeholder="Título / Nombre">
+        <input type="text" id="sparkCat" class="form-input" placeholder="Categoría">
+      </div>
+      <input type="url" id="sparkUrl" class="form-input" placeholder="URL Video MP4 / WebArchive" style="margin-top:10px;">
+      <button class="hero-btn" id="addSparkBtn" style="margin-top:10px; width:100%;">Subir Spark</button>
+
+      <h4 style="margin-top:15px; color:var(--text-muted);">Sparks Publicados:</h4>
+      <div id="sparkList" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR HERO SLIDE -->
+  <div id="editHeroModal" class="modal-overlay" hidden>
+    <div class="modal-card">
+      <h3 style="margin-top:0;">Editar Diapositiva Hero</h3>
+
+      <div class="form-group">
+        <label>Título Multidioma:</label>
+        <div class="lang-row">
+          <input type="text" id="editHeroTitleEs" class="form-input" placeholder="🇪🇸 Español">
+          <input type="text" id="editHeroTitleEn" class="form-input" placeholder="🇺🇸 English">
+          <input type="text" id="editHeroTitlePt" class="form-input" placeholder="🇵🇹 Português">
+          <input type="text" id="editHeroTitleFr" class="form-input" placeholder="🇫🇷 Français">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Descripción Multidioma:</label>
+        <div class="lang-row">
+          <input type="text" id="editHeroDescEs" class="form-input" placeholder="🇪🇸 Español">
+          <input type="text" id="editHeroDescEn" class="form-input" placeholder="🇺🇸 English">
+          <input type="text" id="editHeroDescPt" class="form-input" placeholder="🇵🇹 Português">
+          <input type="text" id="editHeroDescFr" class="form-input" placeholder="🇫🇷 Français">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Imágenes:</label>
+        <input type="url" id="editHeroLandscape" class="form-input" placeholder="URL Imagen Horizontal">
+        <input type="url" id="editHeroPortrait" class="form-input" placeholder="URL Imagen Vertical" style="margin-top:6px;">
+      </div>
+
+      <div class="form-group">
+        <label>Vínculo:</label>
+        <select id="editHeroTargetType" class="form-input">
+          <option value="content">Vincular a Título del Catálogo</option>
+          <option value="custom">Link Personalizado / Externo</option>
+        </select>
+        <select id="editHeroContentSelect" class="form-input" style="margin-top:6px;"></select>
+        <input type="text" id="editHeroCustomLink" class="form-input" placeholder="Link personalizado" style="margin-top:6px; display:none;">
+      </div>
+
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+        <button class="hero-btn" id="saveEditHeroBtn" style="padding:10px 20px;">Guardar Cambios</button>
+        <button class="secondary-button" id="closeEditHeroBtn" style="padding:10px 16px; background:#222; border:1px solid #444; color:#fff; border-radius:8px;">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { db } from './firebase.js';
+    import { collection, addDoc, getDocs, deleteDoc, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
+
+    const $ = (id) => document.getElementById(id);
+    let loadedContent = [];
+    let loadedAvatarCats = [];
+    let editingHeroId = null;
+    let editingAvatarCatId = null;
+
+    $('heroTargetType').onchange = () => {
+      const isContent = $('heroTargetType').value === 'content';
+      $('heroContentSelect').style.display = isContent ? 'block' : 'none';
+      $('heroCustomLink').style.display = isContent ? 'none' : 'block';
+    };
+
+    $('editHeroTargetType').onchange = () => {
+      const isContent = $('editHeroTargetType').value === 'content';
+      $('editHeroContentSelect').style.display = isContent ? 'block' : 'none';
+      $('editHeroCustomLink').style.display = isContent ? 'none' : 'block';
+    };
+
+    async function loadAllData() {
+      // 1. Cargar Catálogo para Vínculos Hero
+      const contentSnap = await getDocs(collection(db, "content"));
+      loadedContent = contentSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      const heroSelect = $('heroContentSelect');
+      const editHeroSelect = $('editHeroContentSelect');
+      heroSelect.innerHTML = '<option value="">-- Seleccionar Título --</option>';
+      editHeroSelect.innerHTML = '<option value="">-- Seleccionar Título --</option>';
+
+      loadedContent.forEach(item => {
+        const title = item.title || item.name || item.id;
+        heroSelect.innerHTML += `<option value="${item.id}">${title}</option>`;
+        editHeroSelect.innerHTML += `<option value="${item.id}">${title}</option>`;
+      });
+
+      // 2. Cargar Categorías de Avatares
+      const avatarCatSnap = await getDocs(collection(db, "avatar_categories"));
+      loadedAvatarCats = avatarCatSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      const avatarCatSelect = $('avatarCatSelect');
+      avatarCatSelect.innerHTML = '<option value="">Sin Categoría</option>';
+
+      const avatarCatList = $('avatarCatList');
+      avatarCatList.replaceChildren();
+
+      loadedAvatarCats.forEach(cat => {
+        const name = cat.i18n?.es?.name || cat.name || 'Sin nombre';
+        avatarCatSelect.innerHTML += `<option value="${cat.id}">${name}</option>`;
+
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:#18181e; padding:8px 12px; border-radius:8px; border:1px solid #333;';
+        row.innerHTML = `
+          <span style="font-size:13px; font-weight:600;">${name} <small style="color:#888;">(EN: ${cat.i18n?.en?.name || ''} | PT: ${cat.i18n?.pt?.name || ''} | FR: ${cat.i18n?.fr?.name || ''})</small></span>
+          <div>
+            <button class="edit-btn" data-id="${cat.id}">Editar</button>
+            <button class="delete-btn" data-id="${cat.id}">✕</button>
+          </div>
+        `;
+
+        row.querySelector('.edit-btn').onclick = () => {
+          editingAvatarCatId = cat.id;
+          $('avatarCatEs').value = cat.i18n?.es?.name || '';
+          $('avatarCatEn').value = cat.i18n?.en?.name || '';
+          $('avatarCatPt').value = cat.i18n?.pt?.name || '';
+          $('avatarCatFr').value = cat.i18n?.fr?.name || '';
+          $('saveAvatarCatBtn').textContent = 'Guardar Cambios de Categoría';
+        };
+
+        row.querySelector('.delete-btn').onclick = async () => {
+          if (!confirm('¿Eliminar esta categoría de avatar?')) return;
+          await deleteDoc(doc(db, "avatar_categories", cat.id));
+          loadAllData();
+        };
+
+        avatarCatList.appendChild(row);
+      });
+
+      // 3. Cargar Hero Slides
+      const heroSnap = await getDocs(collection(db, "hero_slides"));
+      const heroList = $('heroList');
+      heroList.replaceChildren();
+
+      heroSnap.forEach(d => {
+        const data = d.data();
+        const landscape = data.urlLandscape || data.url || 'https://i.imgur.com/cCqp6Qt.png';
+        const titleEs = data.i18n?.es?.title || data.title || 'Hero Slide';
+
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <img src="${landscape}">
+          <div style="font-size:11px; font-weight:bold; color:#fff; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${titleEs}</div>
+          <div class="card-actions">
+            <button class="edit-btn">Editar</button>
+            <button class="delete-btn">Eliminar</button>
+          </div>
+        `;
+
+        card.querySelector('.edit-btn').onclick = () => openEditHeroModal(d.id, data);
+        card.querySelector('.delete-btn').onclick = async () => {
+          if (confirm('¿Eliminar esta diapositiva Hero?')) {
+            await deleteDoc(doc(db, "hero_slides", d.id));
+            loadAllData();
+          }
+        };
+
+        heroList.appendChild(card);
+      });
+
+      // 4. Cargar Avatares
+      const avatarSnap = await getDocs(collection(db, "avatars"));
+      const avatarList = $('avatarList');
+      avatarList.replaceChildren();
+
+      avatarSnap.forEach(d => {
+        const data = d.data();
+        const catObj = loadedAvatarCats.find(c => c.id === data.categoryId);
+        const catName = catObj?.i18n?.es?.name || catObj?.name || 'Sin Categoría';
+
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <img src="${data.url}" style="border-radius:50%; width:80px; height:80px; margin:0 auto; display:block;">
+          <div style="font-size:10px; color:#aaa; text-align:center; margin-top:4px;">${catName}</div>
+          <div class="card-actions" style="justify-content:center; margin-top:6px;">
+            <button class="delete-btn">Eliminar</button>
+          </div>
+        `;
+
+        card.querySelector('.delete-btn').onclick = async () => {
+          if (confirm('¿Eliminar este avatar?')) {
+            await deleteDoc(doc(db, "avatars", d.id));
+            loadAllData();
+          }
+        };
+
+        avatarList.appendChild(card);
+      });
+
+      // 5. Cargar Sparks
+      const sparkSnap = await getDocs(collection(db, "sparks"));
+      const sparkList = $('sparkList');
+      sparkList.replaceChildren();
+
+      sparkSnap.forEach(d => {
+        const data = d.data();
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:#111; padding:10px; margin-bottom:6px; border-radius:8px; border:1px solid #222;';
+        row.innerHTML = `
+          <span><strong>${data.name || 'Spark'}</strong> <small style="color:#888;">(${data.category || 'General'})</small></span>
+          <button class="delete-btn">Eliminar</button>
+        `;
+        row.querySelector('.delete-btn').onclick = async () => {
+          if (confirm('¿Eliminar este Spark?')) {
+            await deleteDoc(doc(db, "sparks", d.id));
+            loadAllData();
+          }
+        };
+        sparkList.appendChild(row);
+      });
+    }
+
+    // Guardar Categoría de Avatar
+    $('saveAvatarCatBtn').onclick = async () => {
+      const es = $('avatarCatEs').value.trim();
+      const en = $('avatarCatEn').value.trim();
+      const pt = $('avatarCatPt').value.trim();
+      const fr = $('avatarCatFr').value.trim();
+
+      if (!es) return alert('Ingresa al menos el nombre en Español.');
+
+      const payload = {
+        name: es,
+        i18n: {
+          es: { name: es },
+          en: { name: en || es },
+          pt: { name: pt || es },
+          fr: { name: fr || es }
+        }
+      };
+
+      if (editingAvatarCatId) {
+        await updateDoc(doc(db, "avatar_categories", editingAvatarCatId), payload);
+        editingAvatarCatId = null;
+        $('saveAvatarCatBtn').textContent = '+ Guardar Categoría de Avatar';
+      } else {
+        await addDoc(collection(db, "avatar_categories"), payload);
+      }
+
+      $('avatarCatEs').value = '';
+      $('avatarCatEn').value = '';
+      $('avatarCatPt').value = '';
+      $('avatarCatFr').value = '';
+      loadAllData();
+    };
+
+    // Añadir Hero Slide
+    $('addHeroBtn').onclick = async () => {
+      const landscape = $('heroUrlLandscape').value.trim();
+      const portrait = $('heroUrlPortrait').value.trim();
+      const targetType = $('heroTargetType').value;
+      const contentId = $('heroContentSelect').value;
+      const customLink = $('heroCustomLink').value.trim();
+
+      if (!landscape) return alert('Ingresa al menos la URL de la imagen Horizontal.');
+
+      const payload = {
+        url: landscape,
+        urlLandscape: landscape,
+        urlPortrait: portrait || landscape,
+        targetType,
+        contentId: targetType === 'content' ? contentId : '',
+        customLink: targetType === 'custom' ? customLink : '',
+        i18n: {
+          es: { title: $('heroTitleEs').value.trim(), description: $('heroDescEs').value.trim() },
+          en: { title: $('heroTitleEn').value.trim(), description: $('heroDescEn').value.trim() },
+          pt: { title: $('heroTitlePt').value.trim(), description: $('heroDescPt').value.trim() },
+          fr: { title: $('heroTitleFr').value.trim(), description: $('heroDescFr').value.trim() }
+        }
+      };
+
+      await addDoc(collection(db, "hero_slides"), payload);
+
+      $('heroUrlLandscape').value = '';
+      $('heroUrlPortrait').value = '';
+      $('heroTitleEs').value = ''; $('heroTitleEn').value = ''; $('heroTitlePt').value = ''; $('heroTitleFr').value = '';
+      $('heroDescEs').value = ''; $('heroDescEn').value = ''; $('heroDescPt').value = ''; $('heroDescFr').value = '';
+      $('heroCustomLink').value = '';
+      loadAllData();
+    };
+
+    function openEditHeroModal(id, data) {
+      editingHeroId = id;
+      $('editHeroTitleEs').value = data.i18n?.es?.title || data.title || '';
+      $('editHeroTitleEn').value = data.i18n?.en?.title || '';
+      $('editHeroTitlePt').value = data.i18n?.pt?.title || '';
+      $('editHeroTitleFr').value = data.i18n?.fr?.title || '';
+
+      $('editHeroDescEs').value = data.i18n?.es?.description || data.description || '';
+      $('editHeroDescEn').value = data.i18n?.en?.description || '';
+      $('editHeroDescPt').value = data.i18n?.pt?.description || '';
+      $('editHeroDescFr').value = data.i18n?.fr?.description || '';
+
+      $('editHeroLandscape').value = data.urlLandscape || data.url || '';
+      $('editHeroPortrait').value = data.urlPortrait || '';
+
+      $('editHeroTargetType').value = data.targetType || 'content';
+      $('editHeroTargetType').onchange();
+      $('editHeroContentSelect').value = data.contentId || '';
+      $('editHeroCustomLink').value = data.customLink || '';
+
+      $('editHeroModal').hidden = false;
+    }
+
+    $('closeEditHeroBtn').onclick = () => { $('editHeroModal').hidden = true; editingHeroId = null; };
+
+    $('saveEditHeroBtn').onclick = async () => {
+      if (!editingHeroId) return;
+      const landscape = $('editHeroLandscape').value.trim();
+      const portrait = $('editHeroPortrait').value.trim();
+      const targetType = $('editHeroTargetType').value;
+
+      const payload = {
+        url: landscape,
+        urlLandscape: landscape,
+        urlPortrait: portrait || landscape,
+        targetType,
+        contentId: targetType === 'content' ? $('editHeroContentSelect').value : '',
+        customLink: targetType === 'custom' ? $('editHeroCustomLink').value.trim() : '',
+        i18n: {
+          es: { title: $('editHeroTitleEs').value.trim(), description: $('editHeroDescEs').value.trim() },
+          en: { title: $('editHeroTitleEn').value.trim(), description: $('editHeroDescEn').value.trim() },
+          pt: { title: $('editHeroTitlePt').value.trim(), description: $('editHeroDescPt').value.trim() },
+          fr: { title: $('editHeroTitleFr').value.trim(), description: $('editHeroDescFr').value.trim() }
+        }
+      };
+
+      await updateDoc(doc(db, "hero_slides", editingHeroId), payload);
+      $('editHeroModal').hidden = true;
+      editingHeroId = null;
+      loadAllData();
+    };
+
+    // Añadir Avatar
+    $('addAvatarBtn').onclick = async () => {
+      const url = $('avatarUrl').value.trim();
+      const categoryId = $('avatarCatSelect').value;
+      if (!url) return alert('Ingresa la URL del avatar.');
+
+      await addDoc(collection(db, "avatars"), { url, categoryId });
+      $('avatarUrl').value = '';
+      loadAllData();
+    };
+
+    // Añadir Spark
+    $('addSparkBtn').onclick = async () => {
+      const name = $('sparkTitle').value.trim();
+      const category = $('sparkCat').value.trim();
+      const videoUrl = $('sparkUrl').value.trim();
+      if (!name || !videoUrl) return alert('Ingresa el título y la URL del video.');
+
+      await addDoc(collection(db, "sparks"), { name, category, videoUrl });
+      $('sparkTitle').value = ''; $('sparkCat').value = ''; $('sparkUrl').value = '';
+      loadAllData();
+    };
+
+    loadAllData();
+  </script>
+</body>
+</html>
